@@ -333,6 +333,35 @@ div.who-btn:hover .name{color:inherit}
 .pl-val,.pl-pct{font-family:var(--mono);font-size:12.5px;font-variant-numeric:tabular-nums;text-align:right}
 .pl-pct{color:var(--muted)}
 .pie-legend li.total{border-top:1px solid var(--line);padding-top:8px;margin-top:2px}
+/* Bilan : barre de période unique */
+.pbar{position:sticky;top:calc(8px + env(safe-area-inset-top,0px));z-index:6;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 24px -18px rgb(20 26 43 / .45)}
+.pwrap{position:relative;display:inline-flex;align-items:center;gap:2px}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:9px;border:1px solid var(--line-strong);background:var(--surface);font-weight:600;font-size:14px;white-space:nowrap}
+.pill:hover{border-color:var(--ink)}
+.pill.pa{border:1.5px solid var(--accent);background:var(--accent-soft)}
+.pill.ghost{border-style:dashed;color:var(--muted);font-weight:500}
+.pill .chev{color:var(--muted);font-size:11px}
+.sw{display:inline-block;width:14px;height:8px;border-radius:2px;flex:none}
+.sw.sa{background:var(--accent)}
+.sw.sb{border:1.5px dashed var(--muted)}
+.pbar .lbl{font-size:12px;color:var(--muted);font-weight:500}
+.pmeta{flex:1;font-family:var(--mono);font-size:11.5px;color:var(--faint);white-space:nowrap}
+.psel{font-weight:500;padding:3px 6px 3px 12px;cursor:pointer}
+.psel select{border:0;background:transparent;font-weight:600;padding:4px;cursor:pointer}
+.mpick{position:absolute;top:calc(100% + 6px);left:0;z-index:7;width:300px;max-width:calc(100vw - 40px);background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:12px 14px}
+.mphead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-family:var(--display);font-size:16px}
+.mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 0}
+.mcell{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;padding:9px 0;font-size:13px;border-radius:7px}
+.mcell:hover{background:var(--surface-2)}
+.mcell:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.mcell.now{font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.mcell.oth{outline:1.5px dashed var(--line-strong);outline-offset:-3px}
+.mcell.in{background:var(--accent-soft);color:var(--accent);border-radius:0}
+.mcell.edge{background:var(--accent);color:var(--accent-ink);border-radius:7px}
+.mpick .hint{margin-top:10px}
+.rep-t .colb{background:var(--surface-2)}
+.rep-t th.colb{white-space:nowrap}
+@media (max-width:600px){.pmeta{display:none}}
 /* Bilan : période libre et comparaison */
 .perbar{display:flex;flex-direction:column;gap:12px}
 .perrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:13px}
@@ -566,7 +595,7 @@ let sel = new Set();
 let draft = [];
 let addVal = 1;
 let confirmRemove = null;
-let repMonth = t0.slice(0,7), repFrom = repMonth, repTo = repMonth, repCmp = null, cmpFrom = null, cmpTo = null;
+let repMonth = t0.slice(0,7), repFrom = repMonth, repTo = repMonth, repCmp = null, cmpFrom = null, cmpTo = null, repPick = null, pickStart = null, pickYear = +t0.slice(0,4);
 let repDev = "all";
 let planMode = "week";
 let persp = "dev";
@@ -825,6 +854,22 @@ function cmpRange(mode = repCmp){
   if (mode === "custom" && cmpFrom && cmpTo) return [cmpFrom, cmpTo];
   return [mAdd(repFrom,-k), mAdd(repTo,-k)];
 }
+function monthPicker(w){
+  const cr = cmpRange(), cur = w === "A" ? [repFrom, repTo] : cr, other = w === "A" ? cr : [repFrom, repTo];
+  const sel = pickStart ? [pickStart, pickStart] : cur, now = t0.slice(0,7);
+  const cells = Array.from({length:12}, (_,i) => { const k = pickYear+"-"+pad(i+1);
+    const inR = k >= sel[0] && k <= sel[1], edge = k === sel[0] || k === sel[1], inO = other && k >= other[0] && k <= other[1];
+    return `<button class="mcell${inR?" in":""}${edge?" edge":""}${inO?" oth":""}${k===now?" now":""}" data-act="pick-m" data-m="${k}" aria-pressed="${inR}">${MONTHS[i]}</button>`; }).join("");
+  return `<div class="mpick" role="dialog" aria-label="${w==="A" ? "Période analysée" : "Période de comparaison"}">
+    <div class="mphead"><button class="x" data-act="pick-year" data-d="-1" aria-label="Année précédente">‹</button><b>${pickYear}</b><button class="x" data-act="pick-year" data-d="1" aria-label="Année suivante">›</button></div>
+    <div class="mgrid">${cells}</div>
+    <p class="hint">${pickStart ? `Début : ${esc(monthLabel(pickStart))}. Cliquez le mois de fin, ou le même mois pour n’analyser que celui-ci.` : "Cliquez le mois de début, puis le mois de fin."}${other ? ` Pointillés = ${w==="A" ? "période comparée" : "période analysée"}.` : ""}</p></div>`;
+}
+function applyPick(a, b){
+  if (repPick === "A") { repFrom = a; repTo = b; syncRep(); } else if (repPick === "B") { cmpFrom = a; cmpTo = b; repCmp = "custom"; }
+  repPick = null; pickStart = null;
+}
+function closePick(){ if (pickStart) applyPick(pickStart, pickStart); else { repPick = null; } render(); }
 function syncRep(){ repMonth = repFrom; if (repFrom !== repTo) repEdit = false; }
 function monthOptions(sel){
   const [dA,dB] = dataMonths(), cur = t0.slice(0,7);
@@ -927,50 +972,30 @@ function renderReport(){
   const cr = cmpRange();
   const rB = cr ? periodData(cr[0], cr[1]) : null, cB = rB ? compareData(rB) : null, hasB = !!cB && cB.withReal.length > 0;
   const plB = cr ? periodLabel(cr[0], cr[1]) : "";
-  let h = `<section class="repbar">
-    <div class="nav"><button class="arrow" data-act="mprev" aria-label="Période précédente">‹</button>
-      <div class="wlabel"><span class="wk">Bilan · ${r.months.length} mois · ${r.work} j ouvrés</span><span class="range">${esc(pl)}</span></div>
-      <button class="arrow" data-act="mnext" aria-label="Période suivante">›</button></div></section>
-  <section class="panel slim perbar">
-    <div class="perrow"><span class="pl">Période</span>
-      <label>du <select class="field" id="rep-from" data-act="rep-range" data-k="from">${monthOptions(repFrom)}</select></label>
-      <label>au <select class="field" id="rep-to" data-act="rep-range" data-k="to">${monthOptions(repTo)}</select></label></div>
-    <div class="perrow"><span class="pl">Comparer à</span>
-      <div class="segctl" role="group" aria-label="Comparer à une autre période">${[["","Rien"],["prev","Période précédente"],["yoy","Un an avant"],["custom","Autre période"]].map(([k,l]) => `<button data-act="rep-cmpmode" data-v="${k}" aria-pressed="${(repCmp||"")===k}">${l}</button>`).join("")}</div>
-      ${cr ? `<label>du <select class="field" id="cmp-from" data-act="cmp-range" data-k="from">${monthOptions(cr[0])}</select></label><label>au <select class="field" id="cmp-to" data-act="cmp-range" data-k="to">${monthOptions(cr[1])}</select></label>` : ""}</div>
-    <div class="perrow"><span class="pl">Personnes</span><div class="filters" role="group" aria-label="Filtrer par personne">
-      <button class="fchip" data-act="repdev" data-id="all" aria-pressed="${!single}">Toute l’équipe</button>
-      ${devs().map(d => `<button class="fchip" data-act="repdev" data-id="${d.id}" aria-pressed="${repDev===d.id}">${esc(d.name)}</button>`).join("")}
-    </div></div></section>`;
+  const devOpts = `<option value="all"${!single?" selected":""}>Toute l’équipe</option>` + devs().map(d => `<option value="${d.id}"${repDev===d.id?" selected":""}>${esc(d.name)}</option>`).join("");
+  let h = `<section class="pbar" aria-label="Période du bilan">
+    <div class="pwrap"><button class="pill pa" id="pill-a" data-act="pick-open" data-w="A" aria-expanded="${repPick==="A"}" title="Changer la période"><i class="sw sa" aria-hidden="true"></i>${esc(pl)}<span class="chev" aria-hidden="true">▾</span></button>${repPick==="A" ? monthPicker("A") : ""}</div>
+    ${cr ? `<span class="lbl">comparé à</span><div class="pwrap"><button class="pill" id="pill-b" data-act="pick-open" data-w="B" aria-expanded="${repPick==="B"}" title="Changer la période de comparaison"><i class="sw sb" aria-hidden="true"></i>${esc(plB)}<span class="chev" aria-hidden="true">▾</span></button><button class="x" data-act="cmp-off" aria-label="Retirer la comparaison" title="Retirer la comparaison">×</button>${repPick==="B" ? monthPicker("B") : ""}</div>`
+      : `<button class="pill ghost" data-act="cmp-on">+ Comparer</button>`}
+    <span class="pmeta">${r.months.length} mois · ${r.work} j ouvrés</span>
+    <label class="pill psel"><span class="lbl">Qui</span><select id="rep-dev" data-act="rep-dev" aria-label="Filtrer par personne">${devOpts}</select></label>
+  </section>`;
   const gapT = Math.round((c.totReal - r.planned)*100)/100, gapB = cB ? Math.round((cB.totReal - rB.planned)*100)/100 : 0;
   const sgn = g => (g>0?"+":g<0?"−":"")+num(Math.abs(g))+" j";
   const vs = f => cr ? `<span class="ts">${f()}</span>` : "";
+  const getB = pid => (cB && cB.rows.find(x => x.pid === pid)) || {tp:0, tr:0};
+  const zero = () => Object.fromEntries(r.who.map(d => [d.id, 0]));
+  const rowsA = cr ? [...c.rows, ...cB.rows.filter(b => !c.rows.some(a => a.pid === b.pid)).map(b => ({pid:b.pid, plan:zero(), real:zero(), tp:0, tr:0}))] : c.rows;
+  const swB = `<i class="sw sb" aria-hidden="true"></i> `;
+  const cmpH = cr ? `<th class="colb">${swB}Prévu</th><th class="colb">${swB}Réel</th><th class="colb">Évol. réel</th>` : "";
+  const cmpD = x => { if (!cr) return ""; const b = getB(x.pid); return `<td class="colb">${n(b.tp)}</td><td class="colb">${hasB ? n(b.tr) : "–"}</td><td class="colb">${evoHtml(x.tr, b.tr, hasReal && hasB)}</td>`; };
+  const cmpF = cr ? `<td class="colb">${n(rB.planned)}</td><td class="colb">${hasB ? n(cB.totReal) : "–"}</td><td class="colb">${evoHtml(c.totReal, cB.totReal, hasReal && hasB)}</td>` : "";
   h += `<div class="tiles">
     <div class="tile"><span class="tl">Prévu sur projets</span><span class="tv">${n(r.planned)} <small>j</small></span>${vs(() => `vs ${n(rB.planned)} j · ${evoHtml(r.planned, rB.planned)}`)}</div>
     <div class="tile"><span class="tl">Réel Redmine</span><span class="tv">${hasReal ? n(c.totReal)+" <small>j</small>" : "–"}</span>${vs(() => `vs ${hasB ? n(cB.totReal)+" j" : "–"} · ${evoHtml(c.totReal, cB.totReal, hasReal && hasB)}`)}</div>
     <div class="tile${hasReal && Math.abs(gapT)>=1?" warn":""}"><span class="tl">Écart réel − prévu</span><span class="tv">${hasReal ? (gapT>0?"+":gapT<0?"−":"")+num(Math.abs(gapT))+" <small>j</small>" : "–"}</span>${vs(() => `vs ${hasB ? sgn(gapB) : "–"}`)}</div>
     <div class="tile${r.blank?" warn":""}"><span class="tl">Jours non planifiés</span><span class="tv">${n(r.blank)}</span>${vs(() => `vs ${n(rB.blank)} · ${evoHtml(r.blank, rB.blank)}`)}</div></div>`;
-  if (cr) {
-    const useReal = hasReal || hasB, k = useReal ? "tr" : "tp";
-    const get = (cc, pid) => cc.rows.find(x => x.pid === pid) || {tp:0, tr:0};
-    const rows = [...new Set([...c.rows, ...cB.rows].map(x => x.pid))].map(pid => ({pid, a:get(c,pid), b:get(cB,pid)}))
-      .sort((x,y) => Math.max(y.a.tp,y.a.tr,y.b.tp,y.b.tr) - Math.max(x.a.tp,x.a.tr,x.b.tp,x.b.tr));
-    const max = Math.max(1, ...rows.map(x => Math.max(x.a[k], x.b[k])));
-    const share = (v, t) => t && v ? ` <span class="p">${Math.round(v/t*100)} %</span>` : "";
-    h += `<section class="panel"><div class="phead"><h2>Comparaison des périodes${single ? " · "+esc(devName(repDev)) : ""}</h2></div>
-      <p class="cmplbl"><span><i class="lr"></i><b>A</b> ${esc(pl)} <span class="muted">· ${r.work} j ouvrés</span></span><span><i class="lp"></i><b>B</b> ${esc(plB)} <span class="muted">· ${rB.work} j ouvrés</span></span></p>
-      ${!useReal ? `<p class="notice">Pas encore de temps réel sur ces deux périodes : la comparaison porte sur le prévu.</p>` : (!hasReal || !hasB) ? `<p class="notice">Pas de temps réel sur la période ${hasReal ? "B" : "A"} : l’évolution du réel n’est pas calculée.</p>` : ""}
-      ${rows.length ? `<div class="rep-wrap"><table class="rep-t cmp"><thead><tr><th>Projet</th><th>Prévu A</th><th>Prévu B</th><th>Évol.</th><th>Réel A</th><th>Réel B</th><th>Évol.</th><th class="barcol">${useReal ? "Réel" : "Prévu"} A / B</th></tr></thead><tbody>`
-        + rows.map(x => { const p = pinfo(x.pid);
-          return `<tr><th><span class="pname"><i class="dot${p.other?" other":""}" style="--h:${p.hue}"></i>${esc(p.name)}</span></th>
-            <td>${n(x.a.tp)}</td><td>${n(x.b.tp)}</td><td>${evoHtml(x.a.tp, x.b.tp)}</td>
-            <td>${hasReal ? n(x.a.tr)+share(x.a.tr, c.totReal) : "–"}</td><td>${hasB ? n(x.b.tr)+share(x.b.tr, cB.totReal) : "–"}</td><td>${evoHtml(x.a.tr, x.b.tr, hasReal && hasB)}</td>
-            <td class="barcol"><div class="dual" style="--h:${p.hue}"><i class="br" style="width:${(x.a[k]/max*100).toFixed(1)}%"></i><i class="bp" style="width:${(x.b[k]/max*100).toFixed(1)}%"></i></div></td></tr>`; }).join("")
-        + `</tbody><tfoot><tr><th>Total</th><td>${n(r.planned)}</td><td>${n(rB.planned)}</td><td>${evoHtml(r.planned, rB.planned)}</td><td>${hasReal ? n(c.totReal) : "–"}</td><td>${hasB ? n(cB.totReal) : "–"}</td><td>${evoHtml(c.totReal, cB.totReal, hasReal && hasB)}</td><td></td></tr></tfoot></table></div>
-        <p class="hint">En jours. Évol. = A − B, puis la variation en % de B. Le % à côté du réel est la part du projet dans le total de sa période : utile quand A et B n’ont pas la même durée. Barre pleine = A, contour = B.</p>`
-        : `<p class="empty-note">Rien de prévu ni de saisi sur ces deux périodes.</p>`}
-    </section>`;
-  }
+
 
   h += `<section class="panel"><div class="phead"><h2>Prévu vs réel${single ? " · "+esc(devName(repDev)) : ""}</h2><div class="actions">
       <button class="btn primary" data-act="imp-open">Importer depuis Redmine</button>
@@ -978,28 +1003,29 @@ function renderReport(){
       <button class="btn ghost" data-act="copyrep">Copier pour Excel</button></div></div>`;
   if (!hasReal) h += `<p class="notice">Aucun temps réel ${single ? "pour "+esc(devName(repDev))+" " : ""}sur ${esc(pl)}. Importez l’export CSV de Redmine${oneMonth ? ", ou saisissez les jours à la main" : " (la saisie à la main se fait mois par mois : choisissez un seul mois)"}.</p>`;
   else if (!single && c.withReal.length < r.who.length) h += `<p class="notice">Temps réels manquants pour ${esc(r.who.filter(d => !c.withReal.includes(d)).map(d => d.name).join(", "))}.</p>`;
-  if (!c.rows.length) h += `<p class="empty-note">Rien de prévu ni de saisi sur ce mois.</p>`;
+  if (!rowsA.length) h += `<p class="empty-note">Rien de prévu ni de saisi sur cette période.</p>`;
   else if (single) {
-    const max = Math.max(1, ...c.rows.map(x => Math.max(x.tp, x.tr)));
-    h += `<div class="rep-wrap"><table class="rep-t cmp"><thead><tr><th>Projet</th><th>Prévu</th><th>Réel</th><th>Écart</th><th class="barcol"><span class="lg"><i class="lp"></i>prévu <i class="lr"></i>réel</span></th></tr></thead><tbody>`
-      + c.rows.map(x => { const p = pinfo(x.pid);
-        return `<tr><th><span class="pname"><i class="dot${p.other?" other":""}" style="--h:${p.hue}"></i>${esc(p.name)}</span></th><td>${n(x.tp)}</td><td>${hasReal?n(x.tr):"–"}</td><td>${gapHtml(x.tp,x.tr,hasReal)}</td>
+    const max = Math.max(1, ...rowsA.map(x => Math.max(x.tp, x.tr)));
+    h += `<div class="rep-wrap"><table class="rep-t cmp"><thead><tr><th>Projet</th><th>Prévu</th><th>Réel</th><th>Écart</th>${cmpH}<th class="barcol"><span class="lg"><i class="lp"></i>prévu <i class="lr"></i>réel</span></th></tr></thead><tbody>`
+      + rowsA.map(x => { const p = pinfo(x.pid);
+        return `<tr><th><span class="pname"><i class="dot${p.other?" other":""}" style="--h:${p.hue}"></i>${esc(p.name)}</span></th><td>${n(x.tp)}</td><td>${hasReal?n(x.tr):"–"}</td><td>${gapHtml(x.tp,x.tr,hasReal)}</td>${cmpD(x)}
           <td class="barcol"><div class="dual" style="--h:${p.hue}"><i class="bp" style="width:${(x.tp/max*100).toFixed(1)}%"></i><i class="br" style="width:${(x.tr/max*100).toFixed(1)}%"></i></div></td></tr>`; }).join("")
-      + `</tbody><tfoot><tr><th>Total</th><td>${n(r.planned)}</td><td>${hasReal?n(c.totReal):"–"}</td><td>${gapHtml(r.planned,c.totReal,hasReal)}</td><td></td></tr></tfoot></table></div>`;
+      + `</tbody><tfoot><tr><th>Total</th><td>${n(r.planned)}</td><td>${hasReal?n(c.totReal):"–"}</td><td>${gapHtml(r.planned,c.totReal,hasReal)}</td>${cmpF}<td></td></tr></tfoot></table></div>`;
   } else {
     const has = id => c.withReal.some(d => d.id === id);
-    h += `<div class="rep-wrap"><table class="rep-t cmp"><thead><tr><th>Projet</th>${r.who.map(d => `<th>${esc(d.name)}<span class="sub">réel · prévu</span></th>`).join("")}<th>Prévu</th><th>Réel</th><th>Écart</th></tr></thead><tbody>`
-      + c.rows.map(x => { const p = pinfo(x.pid);
+    h += `<div class="rep-wrap"><table class="rep-t cmp"><thead><tr><th>Projet</th>${r.who.map(d => `<th>${esc(d.name)}<span class="sub">réel · prévu</span></th>`).join("")}<th>Prévu</th><th>Réel</th><th>Écart</th>${cmpH}</tr></thead><tbody>`
+      + rowsA.map(x => { const p = pinfo(x.pid);
         return `<tr><th><span class="pname"><i class="dot${p.other?" other":""}" style="--h:${p.hue}"></i>${esc(p.name)}</span></th>${r.who.map(d => {
           const pl = x.plan[d.id], re = x.real[d.id];
           if (!pl && !re) return `<td class="muted">·</td>`;
           const big = has(d.id) && Math.abs(re-pl) >= 1;
           return `<td class="${big?"hl":""}"><b>${has(d.id)?n(re):"?"}</b><span class="p"> · ${n(pl)}</span></td>`; }).join("")}
-          <td>${n(x.tp)}</td><td>${hasReal?n(x.tr):"–"}</td><td>${gapHtml(x.tp,x.tr,hasReal)}</td></tr>`; }).join("")
-      + `</tbody><tfoot><tr><th>Total</th>${r.who.map(d => { const pl = c.rows.reduce((s,x) => s+x.plan[d.id],0), re = c.rows.reduce((s,x) => s+x.real[d.id],0);
-          return `<td><b>${has(d.id)?n(re):"?"}</b><span class="p"> · ${n(pl)}</span></td>`; }).join("")}<td>${n(r.planned)}</td><td>${hasReal?n(c.totReal):"–"}</td><td>${gapHtml(r.planned,c.totReal,hasReal)}</td></tr></tfoot></table></div>
+          <td>${n(x.tp)}</td><td>${hasReal?n(x.tr):"–"}</td><td>${gapHtml(x.tp,x.tr,hasReal)}</td>${cmpD(x)}</tr>`; }).join("")
+      + `</tbody><tfoot><tr><th>Total</th>${r.who.map(d => { const pl = rowsA.reduce((s,x) => s+x.plan[d.id],0), re = rowsA.reduce((s,x) => s+x.real[d.id],0);
+          return `<td><b>${has(d.id)?n(re):"?"}</b><span class="p"> · ${n(pl)}</span></td>`; }).join("")}<td>${n(r.planned)}</td><td>${hasReal?n(c.totReal):"–"}</td><td>${gapHtml(r.planned,c.totReal,hasReal)}</td>${cmpF}</tr></tfoot></table></div>
       <p class="hint">Chaque case : <b>réel</b> · prévu, en jours. Surligné quand l’écart atteint 1 jour ou plus. « ? » = pas encore de temps réel pour cette personne.</p>`;
   }
+  if (cr && rowsA.length) h += `<p class="hint">Colonnes grisées = période comparée (${esc(plB)})${hasB ? "" : ", sans temps réel pour l’instant"}. Évol. réel = réel analysé − réel comparé, puis la variation en %.</p>`;
   const srcs = r.who.filter(d => c.src[d.id]).map(d => `${esc(d.name)} : ${esc(c.src[d.id])}`);
   if (srcs.length) h += `<p class="hint">Origine du réel — ${srcs.join(" · ")}</p>`;
   h += `</section>`;
@@ -1445,6 +1471,7 @@ function toast(msg){ const t=$("#toast"); t.textContent=msg; t.hidden=false; cle
 
 /* ---------- Events ---------- */
 document.addEventListener("click", ev => {
+  if (repPick && !ev.target.closest(".pwrap")) closePick();
   const el = ev.target.closest("[data-act]"); if (!el) return;
   const act = el.dataset.act;
   switch (act) {
@@ -1477,6 +1504,13 @@ document.addEventListener("click", ev => {
     case "clearcells": { const n = sel.size; writeCells([...sel].map(k => { const [dv,date]=k.split("|"); return {dev:dv,date,entries:[]}; })); closeAll(); toast(n>1?`${n} cases vidées`:"Case vidée"); break; }
     case "absence": openAbsence(el.dataset.who); break;
     case "mprev": case "mnext": { const k = (mDiff(repFrom, repTo)+1) * (act==="mnext" ? 1 : -1); repFrom = mAdd(repFrom, k); repTo = mAdd(repTo, k); syncRep(); render(); break; }
+    case "pick-open": { const w = el.dataset.w; if (repPick === w) { closePick(); break; }
+      repPick = w; pickStart = null; const rg = w === "A" ? [repFrom, repTo] : cmpRange(); pickYear = +rg[1].slice(0,4); render(); break; }
+    case "pick-year": pickYear += +el.dataset.d; render(); break;
+    case "pick-m": { const m = el.dataset.m; if (!pickStart) { pickStart = m; render(); break; }
+      const a = pickStart < m ? pickStart : m, b = pickStart < m ? m : pickStart, w = repPick; applyPick(a, b); render(); const f = document.getElementById(w === "B" ? "pill-b" : "pill-a"); if (f) f.focus(); break; }
+    case "cmp-on": repCmp = "prev"; render(); break;
+    case "cmp-off": repCmp = null; if (repPick === "B") { repPick = null; pickStart = null; } render(); break;
     case "rep-cmpmode": { const v = el.dataset.v; if (v === "custom" && repCmp !== "custom") { const cr = cmpRange(repCmp || "prev"); cmpFrom = cr[0]; cmpTo = cr[1]; } repCmp = v || null; render(); break; }
     case "repdev": repDev = el.dataset.id; render(); break;
     case "persp": persp = el.dataset.v; closeAll(); break;
@@ -1537,6 +1571,7 @@ document.addEventListener("change", ev => {
     if (db) enqueue("config/redmine", () => withRetry(() => db.doc("config/redmine").set(rmConfig)).catch(onWriteError));
     toast(`1 jour = ${num(v)} h — s’applique aux prochaines saisies et imports`); return;
   }
+  if (act === "rep-dev") { repDev = el.value; render(); return; }
   if (act === "rep-range") { if (el.dataset.k === "from") { repFrom = el.value; if (repTo < repFrom) repTo = repFrom; } else { repTo = el.value; if (repFrom > repTo) repFrom = repTo; } syncRep(); render(); return; }
   if (act === "cmp-range") { const cr = cmpRange(repCmp || "prev"); cmpFrom = cr[0]; cmpTo = cr[1]; if (el.dataset.k === "from") { cmpFrom = el.value; if (cmpTo < cmpFrom) cmpTo = cmpFrom; } else { cmpTo = el.value; if (cmpFrom > cmpTo) cmpFrom = cmpTo; } repCmp = "custom"; render(); return; }
   if (act === "proj-tech") { const c = cloneConfig(); c.projects.find(x => x.id===el.dataset.id).tech = el.value; saveConfig(c); toast("Type du projet mis à jour"); return; }
@@ -1582,7 +1617,7 @@ document.addEventListener("submit", ev => {
     toast(`${ABS[type].label} posé pour ${devName(dv)} : ${changes.length} jour${changes.length>1?"s":""}`);
   }
 });
-document.addEventListener("keydown", ev => { if (ev.key==="Escape" && (!$("#editor").hidden || !$("#modal").hidden || !$("#imp").hidden)) closeAll(); });
+document.addEventListener("keydown", ev => { if (ev.key==="Escape" && repPick) { const w = repPick; repPick = null; pickStart = null; render(); const f = document.getElementById(w === "B" ? "pill-b" : "pill-a"); if (f) f.focus(); return; } if (ev.key==="Escape" && (!$("#editor").hidden || !$("#modal").hidden || !$("#imp").hidden)) closeAll(); });
 
 function openAbsence(who){
   const opt = d => `<option value="${d.id}"${d.id===who?" selected":""}>${esc(d.name)}</option>`;
